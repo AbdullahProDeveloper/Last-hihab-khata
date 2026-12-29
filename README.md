@@ -1,3 +1,5 @@
+https://abdullahprodeveloper.github.io/Last-hihab-khata/
+
 # Smart Shop Management Pro — স্মার্ট শপ ম্যানেজমেন্ট প্রো
 
 দোকান ও ব্যবসার পূর্ণাঙ্গ অনলাইন/অফলাইন POS, মজুদ (Inventory), দৈনিক ক্যাশবক্স, ক্রয়-বিক্রয়, খরচ, বাকি হিসাব, সাপ্লায়ার দেনা, চালান ও লাভ-ক্ষতি রিপোর্ট অ্যাপ (Progressive Web App)।
