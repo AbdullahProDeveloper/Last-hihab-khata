@@ -1,3 +1,7 @@
+// =====================================================================
+// Smart Shop Management Pro — Vite এবং PWA বিল্ড কনফিগারেশন
+// GitHub Pages-এ সাবপাথে প্রকাশ ও ১০০% অফলাইন ক্যাশিংয়ের জন্য অপ্টিমাইজড।
+// =====================================================================
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
@@ -7,10 +11,12 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    // GitHub Pages প্রজেক্ট সাইট ও কাস্টম ডোমেইন—দুই জায়গাতেই কাজ করার জন্য রিলেটিভ বেস পাথ
     base: process.env.VITE_BASE_PATH || './',
     plugins: [
       react(),
       tailwindcss(),
+      // PWA ও সার্ভিস ওয়ার্কার কনফিগারেশন (অ্যাপ ইনস্টল ও অফলাইন ব্যবহার)
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['Code.gs'],
@@ -48,6 +54,7 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          // হোম স্ক্রিন লং-প্রেস কুইক শর্টকাট
           shortcuts: [
             {
               name: 'POS Billing',
@@ -75,7 +82,9 @@ export default defineConfig(() => {
             },
           ],
         },
+        // Workbox অফলাইন প্রি-ক্যাশ ও রানটাইম ক্যাশ নীতি
         workbox: {
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // বান্ডেলসহ সব ফাইল অফলাইনে ক্যাশ হবে
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           globIgnores: ['**/assets/aistudio/**', '404.html'],
           navigateFallback: 'index.html',
@@ -99,15 +108,6 @@ export default defineConfig(() => {
                 cacheableResponse: {statuses: [0, 200]},
               },
             },
-            {
-              urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'cdn-assets-cache',
-                expiration: {maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 90},
-                cacheableResponse: {statuses: [0, 200]},
-              },
-            },
           ],
         },
         devOptions: {
@@ -115,9 +115,7 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // প্রোডাকশন বিল্ডে src/assets ফোল্ডার কপি করার প্লাগইন (প্রয়োজনে নিরাপদ)
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -134,10 +132,8 @@ export default defineConfig(() => {
         },
       },
     ],
-    // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
-    // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
+      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react', 'jsbarcode'],
     },
     resolve: {
       dedupe: ['react', 'react-dom'],
@@ -146,10 +142,7 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

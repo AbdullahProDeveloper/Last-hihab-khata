@@ -1,17 +1,12 @@
+// =====================================================================
+// Smart Shop Management Pro — বারকোড লেবেল জেনারেটর (১০০% অফলাইন)
+// JsBarcode এখন সরাসরি অ্যাপের ভেতরে বান্ডেল করা, তাই ইন্টারনেট ছাড়াই কাজ করে।
+// =====================================================================
+import JsBarcode from 'jsbarcode';
 import React, {useEffect, useMemo, useState} from 'react';
 import {Plus, Printer, X} from 'lucide-react';
 import {useApp} from '../context/AppContext';
 import {bdt} from '../utils/accounting';
-
-declare global {
-  interface Window {
-    JsBarcode?: (
-      el: Element | string,
-      value: string,
-      opts?: Record<string, unknown>,
-    ) => void;
-  }
-}
 
 type LabelSize = 'sm' | 'md' | 'lg';
 
@@ -20,6 +15,7 @@ interface BatchItem {
   copies: number;
 }
 
+// লেবেলের ৩টি সাইজ প্রিসেট (থার্মাল ছোট, স্ট্যান্ডার্ড মাঝারি, শেল্ফ ট্যাগ বড়)
 const SIZE_CONFIG: Record<
   LabelSize,
   {bn: string; en: string; gridCls: string; width: number; height: number; fontSize: number}
@@ -58,14 +54,15 @@ export const BarcodesView: React.FC = () => {
   const [showShop, setShowShop] = useState(true);
   const [showPrice, setShowPrice] = useState(true);
   const [batch, setBatch] = useState<BatchItem[]>([]);
-  const [barcodeReady, setBarcodeReady] = useState(() => Boolean(window.JsBarcode));
 
+  // মুছে ফেলা হয়নি এমন সক্রিয় পণ্য তালিকা
   const products = useMemo(
     () => (data?.products || []).filter((p) => !p.isDeleted),
     [data?.products],
   );
   const selected = products.find((p) => p.id === selectedId) || products[0] || null;
 
+  // প্রিন্টের জন্য সকল লেবেল তৈরি (ব্যাচ থাকলে ব্যাচ, নাহলে নির্বাচিত পণ্য)
   const labels = useMemo(() => {
     const out: Array<{key: string; name: string; code: string; price: number}> = [];
     if (batch.length > 0) {
@@ -74,29 +71,37 @@ export const BarcodesView: React.FC = () => {
         if (!p) return;
         const code = p.barcode || p.sku || p.id.slice(-8);
         for (let i = 0; i < b.copies; i++) {
-          out.push({key: `${b.productId}-${bIdx}-${i}`, name: p.name, code, price: Number(p.sellingPrice) || 0});
+          out.push({
+            key: `${b.productId}-${bIdx}-${i}`,
+            name: p.name,
+            code,
+            price: Number(p.sellingPrice) || 0,
+          });
         }
       });
     } else if (selected) {
       const code = selected.barcode || selected.sku || selected.id.slice(-8);
       for (let i = 0; i < copies; i++) {
-        out.push({key: `${selected.id}-${i}`, name: selected.name, code, price: Number(selected.sellingPrice) || 0});
+        out.push({
+          key: `${selected.id}-${i}`,
+          name: selected.name,
+          code,
+          price: Number(selected.sellingPrice) || 0,
+        });
       }
     }
     return out;
   }, [batch, products, selected, copies]);
 
+  // প্রতিটি SVG এলিমেন্টে CODE128 বারকোড রেন্ডার করা (অফলাইনেও তাৎক্ষণিক কাজ করে)
   useEffect(() => {
-    const hasLib = Boolean(window.JsBarcode);
-    setBarcodeReady(hasLib);
-    if (!hasLib) return;
     const cfg = SIZE_CONFIG[size];
     const svgs = document.querySelectorAll('.bc-svg-label');
     svgs.forEach((svg) => {
       const code = svg.getAttribute('data-code') || '';
       if (!code) return;
       try {
-        window.JsBarcode?.(svg, code, {
+        JsBarcode(svg, code, {
           format: 'CODE128',
           width: cfg.width,
           height: cfg.height,
@@ -105,11 +110,12 @@ export const BarcodesView: React.FC = () => {
           margin: 2,
         });
       } catch {
-        // ignore invalid barcode format
+        // অবৈধ বারকোড ক্যারেক্টার হলে স্কিপ করা হবে
       }
     });
   }, [labels, size]);
 
+  // প্রিন্ট ব্যাচে নির্বাচিত পণ্য যোগ করা
   const addToBatch = () => {
     if (!selected) return;
     setBatch((prev) => {
@@ -166,7 +172,7 @@ export const BarcodesView: React.FC = () => {
               {t('লেবেল সাইজ', 'Label Size')}
             </label>
             <select
-              className="w-full min-h-[44px] px-3 rounded-xl app-input text-sm"
+              className="w-full min-h-[44px] px-3.5 rounded-xl app-input text-sm"
               value={size}
               onChange={(e) => setSize(e.target.value as LabelSize)}
             >
@@ -249,15 +255,6 @@ export const BarcodesView: React.FC = () => {
             </button>
           </div>
         )}
-
-        {!barcodeReady && (
-          <div className="text-xs text-amber-700 dark:text-amber-400 font-medium">
-            {t(
-              'অফলাইন মোডে বারকোড লাইব্রেরি লোড হয়নি — কোড নম্বরসহ টেক্সট লেবেল দেখাচ্ছে। অনলাইনে এসে রিফ্রেশ করুন।',
-              'Barcode script is unavailable offline — showing text code labels. Reconnect to render barcode bars.',
-            )}
-          </div>
-        )}
       </div>
 
       {labels.length > 0 ? (
@@ -273,13 +270,7 @@ export const BarcodesView: React.FC = () => {
                 </div>
               )}
               <div className="text-xs font-bold truncate w-full mt-0.5">{lb.name}</div>
-              {barcodeReady ? (
-                <svg className="bc-svg-label my-1 max-w-full" data-code={lb.code} />
-              ) : (
-                <div className="my-2 px-2 py-1 border border-dashed border-slate-400 rounded font-mono-num text-xs font-bold">
-                  {lb.code}
-                </div>
-              )}
+              <svg className="bc-svg-label my-1 max-w-full" data-code={lb.code} />
               {showPrice && (
                 <div className="text-sm font-bold font-mono-num">{bdt(lb.price)}</div>
               )}

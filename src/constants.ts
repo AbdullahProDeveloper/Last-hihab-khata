@@ -1,8 +1,13 @@
+// =====================================================================
+// Smart Shop Management Pro — গ্লোবাল কনস্ট্যান্ট ও ডিফল্ট সেটিংস
+// =====================================================================
 import {AppearancePrefs} from './types';
 
+// Google Apps Script Web App API লিংক (প্রয়োজনে Settings থেকে পরিবর্তনযোগ্য)
 export const DEFAULT_API_URL =
   'https://script.google.com/macros/s/AKfycbyz2cC9Uoq5iR7L8oTn10De9tn2UqG6xsjyG6SFpAatGWdJNKeyzWfPxE4nQJyXZG2G/exec';
 
+// লোকাল স্টোরেজে ব্যবহৃত কী-সমূহ (প্রতিটি ইউজারের সেটিংস আলাদাভাবে সংরক্ষিত থাকে)
 export const STORE_API_KEY = 'smartshop_gas_api_url';
 export const STORE_TOKEN_KEY = 'smartshop_gas_session_token';
 export const STORE_LANG_KEY = 'smartshop_lang';
@@ -13,6 +18,7 @@ export const STORE_APPEARANCE_PREFIX = 'smartshop_appearance_v1_';
 export const STORE_INVOICE_IMG_PREFIX = 'smartshop_invoice_img_v1_';
 export const STORE_CALC_HIST_KEY = 'ssp_calc_history_v2';
 
+// নতুন ইউজারের জন্য ডিফল্ট থিম ও ফন্ট সাইজ
 export const DEFAULT_APPEARANCE: AppearancePrefs = {
   fontSize: 16,
   accentColor: '#047857',

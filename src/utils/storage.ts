@@ -7,6 +7,10 @@ import {
 } from '../constants';
 import {AppearancePrefs, BootstrapData, OfflineQueueItem, User} from '../types';
 
+// =====================================================================
+// Smart Shop Management Pro — অফলাইন IndexedDB ও LocalStorage স্টোরেজ
+// ইন্টারনেট না থাকলেও সকল লেনদেন 'queue' এবং ডেটা 'cache'-এ নিরাপদে থাকে।
+// =====================================================================
 const DB_NAME = 'smartshop_gh_offline';
 const DB_VERSION = 2;
 

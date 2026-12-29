@@ -1,9 +1,16 @@
+// =====================================================================
+// Smart Shop Management Pro — Google Apps Script ক্লাউড API হেল্পার
+// অফলাইন থাকলে isNetworkError() দ্রুত শনাক্ত করে অফলাইন কিউতে পাঠায়।
+// =====================================================================
+
+// ইন্টারনেট সংযোগ বিচ্ছিন্ন বা টাইমআউট এরর শনাক্ত করা
 export function isNetworkError(err: unknown): boolean {
   if (!navigator.onLine) return true;
   const msg = String((err as Error)?.message || err || '');
   return /failed to fetch|networkerror|load failed|timeout|abort/i.test(msg);
 }
 
+// Apps Script Web App-এ POST রিকোয়েস্ট পাঠানো (৩০ সেকেন্ড টাইমআউটসহ)
 export async function gasApi<T = Record<string, unknown>>(
   apiUrl: string,
   token: string,

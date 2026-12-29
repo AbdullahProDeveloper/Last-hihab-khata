@@ -3,6 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+// =====================================================================
+// Smart Shop Management Pro — মূল অ্যাপ রাউটার ও গ্লোবাল মডাল কন্টেইনার
+// লগইন থাকলে Shell লেআউটের ভেতরে নির্বাচিত পেজ দেখায়; নাহলে AuthView।
+// =====================================================================
 import React from 'react';
 import {AuthView} from './components/AuthView';
 import {CalculatorModal} from './components/CalculatorModal';

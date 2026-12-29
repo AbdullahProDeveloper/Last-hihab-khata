@@ -1,4 +1,8 @@
 <!doctype html>
+<!-- =====================================================================
+     Smart Shop Management Pro — মূল HTML এন্ট্রি ফাইল
+     সকল আইকন, স্ক্রিপ্ট ও বারকোড ইঞ্জিন এখন লোকালি বান্ডেল করা (অফলাইন-রেডি)।
+     ===================================================================== -->
 <html lang="bn">
   <head>
     <meta charset="UTF-8" />
@@ -9,23 +13,26 @@
     <meta property="og:description" content="স্মার্ট শপ ম্যানেজমেন্ট প্রো — পূর্ণাঙ্গ POS, মজুদ, দৈনিক ক্যাশবক্স, বাকি হিসাব, ক্রয়-বিক্রয়, খরচ, রিপোর্ট ও অফলাইন PWA অ্যাপ।" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- PWA থিম কালার ও মোবাইল অ্যাপ সেটিংস -->
     <meta name="theme-color" content="#047857" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="SmartShop" />
+    <!-- রিলেটিভ আইকন পাথ (GitHub Pages সাবপাথ ও অফলাইনের জন্য নিরাপদ) -->
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="./pwa-192x192.png" />
     <link rel="icon" type="image/png" sizes="512x512" href="./pwa-512x512.png" />
+    <!-- গুগল ফন্ট (অনলাইনে একবার লোড হলে সার্ভিস ওয়ার্কার অফলাইনেও ক্যাশ রাখে) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" defer></script>
   </head>
   <body>
+    <!-- React অ্যাপ এখানে মাউন্ট হয় -->
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
