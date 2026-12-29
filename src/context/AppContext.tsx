@@ -37,6 +37,18 @@ import {
   txId,
 } from '../utils/accounting';
 import {gasApi, isNetworkError} from '../utils/api';
+import {
+  getGoogleAccessToken,
+  googleSignIn,
+  googleSignOut,
+  initGoogleAuth,
+} from '../utils/googleAuth';
+import {
+  findOrCreateShopSheet,
+  isUnauthorizedError,
+  loadDataFromSheet,
+  pushDataToSheet,
+} from '../utils/googleSheets';
 import {darkenHex, hexToRgba, safeHex, safeImageUrl} from '../utils/image';
 import {playChime, sendDesktopNotif} from '../utils/sound';
 import {
@@ -171,6 +183,18 @@ interface AppContextValue {
   isInstalled: boolean;
   deferredPrompt: BeforeInstallPromptEvent | null;
   promptNativeInstall: () => Promise<boolean>;
+  // Direct Google Sheet Auto-Sync (no manual Apps Script required)
+  googleConnected: boolean;
+  googleEmail: string;
+  googleSheetId: string;
+  googleSheetUrl: string;
+  googleSyncing: boolean;
+  googleLastSyncedAt: string;
+  googleError: string;
+  connectGoogleSheet: () => Promise<void>;
+  syncToGoogleSheet: (overrideData?: BootstrapData, silent?: boolean) => Promise<boolean>;
+  pullFromGoogleSheet: () => Promise<boolean>;
+  disconnectGoogle: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -262,12 +286,30 @@ export const AppProvider: React.FC<{children: React.ReactNode}> = ({children}) =
       (window.navigator as unknown as {standalone?: boolean}).standalone === true,
   );
 
+  // Direct Google Sheet state (access token is kept ONLY in memory inside googleAuth.ts)
+  const [googleConnected, setGoogleConnected] = useState(false);
+  const [googleEmail, setGoogleEmail] = useState('');
+  const [googleSheetId, setGoogleSheetId] = useState('');
+  const [googleSheetUrl, setGoogleSheetUrl] = useState('');
+  const [googleSyncing, setGoogleSyncing] = useState(false);
+  const [googleLastSyncedAt, setGoogleLastSyncedAt] = useState('');
+  const [googleError, setGoogleError] = useState('');
+
   const syncingRef = useRef(false);
   const tokenRef = useRef(token);
   const userRef = useRef(user);
   const wsRef = useRef(workspaceUserId);
   const apiUrlRef = useRef(apiUrl);
+  const dataRef = useRef<BootstrapData | null>(data);
+  const googleSheetIdRef = useRef('');
+  const googleSyncTimerRef = useRef<number | null>(null);
 
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
+  useEffect(() => {
+    googleSheetIdRef.current = googleSheetId;
+  }, [googleSheetId]);
   useEffect(() => {
     tokenRef.current = token;
   }, [token]);
@@ -418,16 +460,422 @@ export const AppProvider: React.FC<{children: React.ReactNode}> = ({children}) =
     }
   };
 
+  // Google Auth স্টেট পর্যবেক্ষণ (সাইন-আউট বা টোকেন মেয়াদ শেষ হলে মেমোরি পরিষ্কার)
+  useEffect(() => {
+    const unsub = initGoogleAuth(
+      (gUser) => {
+        setGoogleConnected(true);
+        setGoogleEmail(gUser.email || gUser.displayName || '');
+      },
+      () => {
+        setGoogleConnected(false);
+      },
+    );
+    return unsub;
+  }, []);
+
+  // Google Sheet-এ সরাসরি ডেটা সিঙ্ক করা
+  const syncToGoogleSheet = useCallback(
+    async (overrideData?: BootstrapData, silent = false): Promise<boolean> => {
+      const sheetId = googleSheetIdRef.current;
+      const gToken = getGoogleAccessToken();
+      const target = overrideData || dataRef.current;
+      if (!sheetId || !gToken || !target) return false;
+      if (!navigator.onLine) {
+        if (!silent) {
+          toast(
+            lang === 'bn'
+              ? 'ইন্টারনেট নেই — অফলাইনে সেভ আছে, অনলাইনে এলে শিটে আপডেট হবে।'
+              : 'Offline — saved locally, will sync to Sheet when online.',
+            'warning',
+          );
+        }
+        return false;
+      }
+      setGoogleSyncing(true);
+      setGoogleError('');
+      try {
+        await pushDataToSheet(gToken, sheetId, target);
+        const stamp = new Date().toISOString();
+        setGoogleLastSyncedAt(stamp);
+        setLastSyncedAt(stamp);
+        if (!silent) {
+          toast(
+            lang === 'bn'
+              ? 'Google Sheet সফলভাবে আপডেট হয়েছে!'
+              : 'Google Sheet synced successfully!',
+            'success',
+          );
+        }
+        return true;
+      } catch (err) {
+        const msg = (err as Error).message || 'Sync failed';
+        setGoogleError(msg);
+        if (isUnauthorizedError(err)) {
+          setGoogleConnected(false);
+          if (!silent) {
+            toast(
+              lang === 'bn'
+                ? 'Google সেশন শেষ হয়েছে — Settings থেকে আবার Sign in with Google করুন।'
+                : 'Google session expired — please sign in again in Settings.',
+              'warning',
+            );
+          }
+        } else if (!silent) {
+          toast(msg, 'error');
+        }
+        return false;
+      } finally {
+        setGoogleSyncing(false);
+      }
+    },
+    [lang, toast],
+  );
+
+  // ছোট ডিবউন্সসহ স্বয়ংক্রিয় Google Sheet সিঙ্ক শিডিউল করা
+  const scheduleGoogleSheetSync = useCallback(
+    (nextData: BootstrapData) => {
+      if (!googleSheetIdRef.current || !getGoogleAccessToken() || !navigator.onLine) return;
+      if (googleSyncTimerRef.current) window.clearTimeout(googleSyncTimerRef.current);
+      googleSyncTimerRef.current = window.setTimeout(() => {
+        syncToGoogleSheet(nextData, true);
+      }, 1200);
+    },
+    [syncToGoogleSheet],
+  );
+
+  // Google Sheet থেকে সর্বশেষ ডেটা লোড করা
+  const pullFromGoogleSheet = useCallback(async (): Promise<boolean> => {
+    const sheetId = googleSheetIdRef.current;
+    const gToken = getGoogleAccessToken();
+    if (!sheetId || !gToken) return false;
+    setGoogleSyncing(true);
+    setGoogleError('');
+    try {
+      const sheetData = await loadDataFromSheet(gToken, sheetId);
+      if (!sheetData) {
+        toast(
+          lang === 'bn'
+            ? 'Google Sheet-এ এখনো কোনো সংরক্ষিত ডেটা নেই।'
+            : 'No saved data found in Google Sheet yet.',
+          'info',
+        );
+        return false;
+      }
+      const normalized: BootstrapData = {
+        ...sheetData,
+        cashbox: recalcCashboxFromTxs(sheetData.cashbox, sheetData.cashTransactions || []),
+      };
+      setData(normalized);
+      dataRef.current = normalized;
+      const currentUser = userRef.current;
+      if (currentUser) {
+        await saveCache(
+          makeBootCacheKey(currentUser.id, activeScopeId(currentUser, wsRef.current)),
+          normalized,
+        );
+      }
+      const stamp = new Date().toISOString();
+      setGoogleLastSyncedAt(stamp);
+      setLastSyncedAt(stamp);
+      toast(
+        lang === 'bn'
+          ? 'Google Sheet থেকে সব ডেটা লোড হয়েছে!'
+          : 'Loaded all data from Google Sheet!',
+        'success',
+      );
+      return true;
+    } catch (err) {
+      const msg = (err as Error).message || 'Failed to load from Sheet';
+      setGoogleError(msg);
+      if (isUnauthorizedError(err)) setGoogleConnected(false);
+      toast(msg, 'error');
+      return false;
+    } finally {
+      setGoogleSyncing(false);
+    }
+  }, [activeScopeId, lang, toast]);
+
+  // ১-ক্লিকে Google Sign-In + অটোমেটিক একটি Google Sheet তৈরি ও সংযুক্ত করা
+  const connectGoogleSheet = useCallback(async () => {
+    setGoogleSyncing(true);
+    setGoogleError('');
+    try {
+      const {user: gUser, accessToken} = await googleSignIn();
+      setGoogleConnected(true);
+      setGoogleEmail(gUser.email || gUser.displayName || '');
+
+      const sheet = await findOrCreateShopSheet(accessToken);
+      setGoogleSheetId(sheet.spreadsheetId);
+      googleSheetIdRef.current = sheet.spreadsheetId;
+      setGoogleSheetUrl(sheet.spreadsheetUrl);
+
+      const sheetData = await loadDataFromSheet(accessToken, sheet.spreadsheetId);
+
+      // যদি অ্যাপে আগে থেকে লগইন করা না থাকে, সরাসরি Google অ্যাকাউন্ট দিয়েই প্রবেশ করা
+      if (!userRef.current || !tokenRef.current) {
+        const gAppUser: User = {
+          id: gUser.uid,
+          fullName: gUser.displayName || gUser.email || 'Shop Owner',
+          username: gUser.email ? gUser.email.split('@')[0] : 'shop-owner',
+          email: gUser.email || '',
+          mobile: '',
+          role: 'ADMIN',
+          status: 'ACTIVE',
+          permissions: {
+            canCreateSales: true,
+            canCreatePurchases: true,
+            canManageInventory: true,
+            canCreateExpenses: true,
+            canManageCustomers: true,
+            canRecordDuePayments: true,
+            canManageCashbox: true,
+          },
+        };
+        setUser(gAppUser);
+        userRef.current = gAppUser;
+        await saveCache('offlineProfile', gAppUser);
+
+        const initialData: BootstrapData = sheetData
+          ? {
+              ...sheetData,
+              user: sheetData.user || gAppUser,
+              cashbox: recalcCashboxFromTxs(sheetData.cashbox, sheetData.cashTransactions || []),
+            }
+          : {
+              user: gAppUser,
+              workspaceUserId: gAppUser.id,
+              workspaceOwnerName: gAppUser.fullName,
+              workspaceViewAll: false,
+              settings: {
+                shopName: 'Smart Shop Management Pro',
+                shopNameBn: 'স্মার্ট শপ ম্যানেজমেন্ট প্রো',
+              },
+              categories: [{id: 'CAT-GENERAL', name: 'General', nameBn: 'সাধারণ'}],
+              products: [],
+              sales: [],
+              purchases: [],
+              expenses: [],
+              customers: [],
+              suppliers: [],
+              duePayments: [],
+              supplierPayments: [],
+              cashbox: null,
+              cashTransactions: [],
+              notifications: [],
+            };
+
+        setData(initialData);
+        dataRef.current = initialData;
+        await saveCache(makeBootCacheKey(gAppUser.id, gAppUser.id), initialData);
+
+        if (sheet.isNew || !sheetData) {
+          await pushDataToSheet(accessToken, sheet.spreadsheetId, initialData);
+          setGoogleLastSyncedAt(new Date().toISOString());
+        } else {
+          setGoogleLastSyncedAt(new Date().toISOString());
+        }
+      } else if ((sheet.isNew || !sheetData) && dataRef.current) {
+        // বিদ্যমান ইউজারের ডেটা নতুন শিটে অটোমেটিক সংরক্ষণ
+        await pushDataToSheet(accessToken, sheet.spreadsheetId, dataRef.current);
+        setGoogleLastSyncedAt(new Date().toISOString());
+      }
+
+      toast(
+        sheet.isNew
+          ? lang === 'bn'
+            ? 'নতুন Google Sheet অটোমেটিক তৈরি ও সংযুক্ত হয়েছে!'
+            : 'New Google Sheet created and connected automatically!'
+          : lang === 'bn'
+            ? 'আপনার Google Sheet সফলভাবে সংযুক্ত হয়েছে!'
+            : 'Your Google Sheet is connected!',
+        'success',
+      );
+    } catch (err) {
+      const msg = (err as Error).message || 'Google sign-in failed';
+      setGoogleError(msg);
+      toast(
+        lang === 'bn'
+          ? 'Google সংযোগ সম্পন্ন হয়নি। পপআপ অনুমতি দিয়ে আবার চেষ্টা করুন।'
+          : 'Google connection cancelled or blocked. Please allow pop-ups and try again.',
+        'warning',
+      );
+    } finally {
+      setGoogleSyncing(false);
+    }
+  }, [lang, toast]);
+
+  const disconnectGoogle = useCallback(async () => {
+    await googleSignOut();
+    setGoogleConnected(false);
+    setGoogleEmail('');
+    setGoogleSheetId('');
+    googleSheetIdRef.current = '';
+    setGoogleSheetUrl('');
+    setGoogleLastSyncedAt('');
+    setGoogleError('');
+    if (!tokenRef.current) {
+      setUser(null);
+      userRef.current = null;
+      setData(null);
+      dataRef.current = null;
+      await saveCache('offlineProfile', null);
+    }
+    toast(
+      lang === 'bn' ? 'Google অ্যাকাউন্ট সংযোগ বিচ্ছিন্ন হয়েছে।' : 'Google account disconnected.',
+      'info',
+    );
+  }, [lang, toast]);
+
+  // Google Sheet ডিরেক্ট মোডে callApi-কে লোকাল স্টেট + অটো-সিঙ্কে রাউট করা
   const callApi = useCallback(
     async <T = Record<string, unknown>>(
       action: string,
       payload: Record<string, unknown> = {},
-    ) => {
+    ): Promise<T & {ok: boolean; error?: string}> => {
+      if (!tokenRef.current && googleSheetIdRef.current) {
+        const cur = dataRef.current;
+        if (!cur) throw new Error('NetworkError: google_sheet_direct');
+
+        const commitDirect = (updated: BootstrapData) => {
+          setData(updated);
+          dataRef.current = updated;
+          if (userRef.current) {
+            saveCache(
+              makeBootCacheKey(userRef.current.id, activeScopeId(userRef.current, wsRef.current)),
+              updated,
+            );
+          }
+          scheduleGoogleSheetSync(updated);
+        };
+
+        if (action === 'settings.save') {
+          commitDirect({...cur, settings: {...(cur.settings || {}), ...payload}});
+          return {ok: true} as T & {ok: boolean};
+        }
+        if (action === 'categories.save') {
+          const id = String(payload.id || txId('CAT'));
+          const cat = {
+            id,
+            name: String(payload.name || 'General'),
+            nameBn: String(payload.nameBn || payload.name || 'সাধারণ'),
+          };
+          const exists = (cur.categories || []).some((c) => c.id === id);
+          commitDirect({
+            ...cur,
+            categories: exists
+              ? cur.categories.map((c) => (c.id === id ? cat : c))
+              : [...(cur.categories || []), cat],
+          });
+          return {ok: true, category: cat} as unknown as T & {ok: boolean};
+        }
+        if (action === 'cashbox.open') {
+          const bal = round2(Number(payload.openingBalance) || 0);
+          const date = String(payload.date || todayDhaka());
+          const box = {
+            id: txId('CBX'),
+            date,
+            status: 'OPEN' as const,
+            openingBalance: bal,
+            cashSales: 0,
+            customerCashPayments: 0,
+            otherCashIn: 0,
+            cashDeposits: 0,
+            cashPurchases: 0,
+            cashExpenses: 0,
+            supplierCashPayments: 0,
+            cashWithdrawals: 0,
+            otherCashOut: 0,
+            expectedClosing: bal,
+            openedBy: userRef.current?.fullName || '',
+            openedAt: new Date().toISOString(),
+          };
+          commitDirect({...cur, cashbox: box, cashTransactions: []});
+          return {ok: true, cashbox: box} as unknown as T & {ok: boolean};
+        }
+        if (action === 'cashbox.close' && cur.cashbox) {
+          const closed = {
+            ...cur.cashbox,
+            status: 'CLOSED' as const,
+            actualClosing: Number(payload.actualClosing ?? cur.cashbox.expectedClosing),
+            closedAt: new Date().toISOString(),
+          };
+          commitDirect({
+            ...cur,
+            cashbox: closed,
+            cashboxHistory: [closed, ...(cur.cashboxHistory || [])],
+          });
+          return {ok: true, cashbox: closed} as unknown as T & {ok: boolean};
+        }
+        if (action === 'sales.void') {
+          const sale = (cur.sales || []).find((s) => s.id === payload.id);
+          let next: BootstrapData = {
+            ...cur,
+            sales: (cur.sales || []).map((s) =>
+              s.id === payload.id ? {...s, isDeleted: true} : s,
+            ),
+            products: sale
+              ? (cur.products || []).map((p) => {
+                  const it = (sale.items || []).find((x) => x.productId === p.id);
+                  return it ? {...p, stockQty: round2(Number(p.stockQty) + Number(it.qty))} : p;
+                })
+              : cur.products,
+          };
+          if (sale && Number(sale.paidAmount) > 0 && sale.paymentMethod !== 'MOBILE_BANKING') {
+            next = applyOfflineCashboxDelta(
+              next,
+              'REVERSAL',
+              'OUT',
+              Number(sale.paidAmount),
+              `Void ${sale.invoiceNo}`,
+              todayDhaka(),
+              nowTimeHM(),
+              userRef.current?.fullName || '',
+            );
+          }
+          commitDirect(next);
+          return {ok: true} as T & {ok: boolean};
+        }
+        if (action === 'expenses.delete') {
+          const exp = (cur.expenses || []).find((e) => e.id === payload.id);
+          let next: BootstrapData = {
+            ...cur,
+            expenses: (cur.expenses || []).map((e) =>
+              e.id === payload.id ? {...e, isDeleted: true} : e,
+            ),
+          };
+          if (exp && exp.paymentMethod === 'CASH' && Number(exp.amount) > 0) {
+            next = applyOfflineCashboxDelta(
+              next,
+              'REVERSAL',
+              'IN',
+              Number(exp.amount),
+              `Refund Expense: ${exp.title}`,
+              todayDhaka(),
+              nowTimeHM(),
+              userRef.current?.fullName || '',
+            );
+          }
+          commitDirect(next);
+          return {ok: true} as T & {ok: boolean};
+        }
+        if (action === 'notifications.markRead') {
+          commitDirect({
+            ...cur,
+            notifications: (cur.notifications || []).map((n) => ({...n, isRead: true})),
+          });
+          return {ok: true} as T & {ok: boolean};
+        }
+
+        // অন্যান্য ক্রিয়া (POS, Purchase, Due, Supplier, Expense, Product) ভিউয়ের optimistic updater ব্যবহার করে
+        throw new Error('NetworkError: google_sheet_direct');
+      }
+
       const ws =
         userRef.current?.role === 'ADMIN' && wsRef.current ? wsRef.current : undefined;
       return gasApi<T>(apiUrlRef.current, tokenRef.current, action, payload, ws);
     },
-    [],
+    [activeScopeId, scheduleGoogleSheetSync],
   );
 
   const mergePendingIntoData = useCallback(
@@ -624,6 +1072,12 @@ export const AppProvider: React.FC<{children: React.ReactNode}> = ({children}) =
       const q = await loadQueueForOwner(activeQueueOwnerId(currentUser, wsRef.current));
       setOfflineQueue(q);
 
+      // Google Sheet ডিরেক্ট মোডে থাকলে শিট থেকে রিফ্রেশ করা
+      if (!tokenRef.current && googleSheetIdRef.current && getGoogleAccessToken()) {
+        await pullFromGoogleSheet();
+        return;
+      }
+
       if (!navigator.onLine) {
         const cached = await readCache<BootstrapData>(cacheKey);
         if (cached?.value) {
@@ -812,6 +1266,35 @@ export const AppProvider: React.FC<{children: React.ReactNode}> = ({children}) =
       const ownerId = activeQueueOwnerId();
       const id = String(payload.clientTxId || txId(action.slice(0, 3)));
       payload.clientTxId = id;
+
+      // Google Sheet ডিরেক্ট মোডে সরাসরি স্টেট আপডেট + অটো-সিঙ্ক
+      const isDirectSheet = Boolean(!tokenRef.current && googleSheetIdRef.current);
+      if (isDirectSheet) {
+        let updatedSnapshot: BootstrapData | null = null;
+        setData((prev) => {
+          if (!prev) return prev;
+          const updated = optimisticUpdater(prev);
+          updatedSnapshot = updated;
+          dataRef.current = updated;
+          if (currentUser) {
+            saveCache(makeBootCacheKey(currentUser.id, activeScopeId()), updated);
+          }
+          return updated;
+        });
+        if (updatedSnapshot && navigator.onLine && getGoogleAccessToken()) {
+          scheduleGoogleSheetSync(updatedSnapshot);
+          toast(
+            lang === 'bn'
+              ? msgBn.replace(/অফলাইন\s*/g, '')
+              : msgEn.replace(/Offline\s*/gi, ''),
+            'success',
+          );
+          return;
+        }
+        toast(lang === 'bn' ? msgBn : msgEn, 'warning');
+        return;
+      }
+
       await enqueueOfflineItem({
         clientTxId: id,
         action,
@@ -831,7 +1314,7 @@ export const AppProvider: React.FC<{children: React.ReactNode}> = ({children}) =
       });
       toast(lang === 'bn' ? msgBn : msgEn, 'warning');
     },
-    [activeQueueOwnerId, activeScopeId, lang, toast],
+    [activeQueueOwnerId, activeScopeId, lang, scheduleGoogleSheetSync, toast],
   );
 
   const clearLocalCache = useCallback(async () => {
@@ -1093,17 +1576,30 @@ export const AppProvider: React.FC<{children: React.ReactNode}> = ({children}) =
 
   const logout = async () => {
     try {
-      await gasApi(apiUrlRef.current, tokenRef.current, 'auth.logout');
+      if (tokenRef.current) {
+        await gasApi(apiUrlRef.current, tokenRef.current, 'auth.logout');
+      }
+    } catch {
+      // ignore
+    }
+    try {
+      if (googleConnected) await googleSignOut();
     } catch {
       // ignore
     }
     saveToken('');
+    setGoogleConnected(false);
+    setGoogleEmail('');
+    setGoogleSheetId('');
+    googleSheetIdRef.current = '';
+    setGoogleSheetUrl('');
     setUser(null);
     userRef.current = null;
     setWorkspaceUserId('');
     wsRef.current = '';
     setWorkspaceUser(null);
     setData(null);
+    dataRef.current = null;
     setCart([]);
     setOfflineQueue([]);
     setAdminData({users: [], resets: [], audit: [], recycle: [], loaded: false});
@@ -1453,6 +1949,17 @@ export const AppProvider: React.FC<{children: React.ReactNode}> = ({children}) =
         isInstalled,
         deferredPrompt,
         promptNativeInstall,
+        googleConnected,
+        googleEmail,
+        googleSheetId,
+        googleSheetUrl,
+        googleSyncing,
+        googleLastSyncedAt,
+        googleError,
+        connectGoogleSheet,
+        syncToGoogleSheet,
+        pullFromGoogleSheet,
+        disconnectGoogle,
       }}
     >
       {children}

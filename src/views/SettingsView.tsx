@@ -17,6 +17,8 @@ import {
 import {ShopLogo} from '../components/ShopLogo';
 import {ACCENT_PRESETS} from '../constants';
 import {useApp} from '../context/AppContext';
+import {ExternalLink, RefreshCw} from 'lucide-react';
+import {GoogleSignInButton} from '../components/GoogleSignInButton';
 import {AnimLevel, InvoiceImagePosition, ShopSettings} from '../types';
 import {compressImageFile, safeImageUrl} from '../utils/image';
 import {requestDesktopPerm} from '../utils/sound';
@@ -47,6 +49,16 @@ export const SettingsView: React.FC = () => {
     setQueueOpen,
     isInstalled,
     callApi,
+    confirmAction,
+    googleConnected,
+    googleEmail,
+    googleSheetUrl,
+    googleSyncing,
+    googleLastSyncedAt,
+    connectGoogleSheet,
+    syncToGoogleSheet,
+    pullFromGoogleSheet,
+    disconnectGoogle,
     toast,
   } = useApp();
 
@@ -857,6 +869,112 @@ export const SettingsView: React.FC = () => {
                 </button>
               </div>
             </div>
+          </div>
+
+          {/* Google Sheet Auto-Sync Card (কোনো ম্যানুয়াল স্ক্রিপ্ট ছাড়াই অটো তৈরি ও সিঙ্ক) */}
+          <div className="app-surface border rounded-2xl p-5 space-y-3 text-xs">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div className="font-semibold text-sm">
+                  {t('অটোমেটিক Google Sheet সিঙ্ক', 'Automatic Google Sheet Sync')}
+                </div>
+                <div className="app-text-muted mt-0.5">
+                  {googleConnected
+                    ? t(
+                        `সংযুক্ত অ্যাকাউন্ট: ${googleEmail || 'Google'} · সব হিসাব একটি Google Sheet-এ অটোমেটিক সেভ হচ্ছে।`,
+                        `Connected as ${googleEmail || 'Google'} · all records auto-sync to one Google Sheet.`,
+                      )
+                    : t(
+                        'Google অ্যাকাউন্ট সংযুক্ত করলে অটোমেটিক একটি Google Sheet তৈরি হয়ে সব হিসাব সেখানে সেভ ও আপডেট হবে।',
+                        'Connect your Google account to automatically create and sync one Google Sheet with no script setup.',
+                      )}
+                </div>
+                {googleLastSyncedAt && (
+                  <div className="text-[11px] app-text-muted mt-1 font-mono-num">
+                    {t('সর্বশেষ সিঙ্ক:', 'Last synced:')}{' '}
+                    {new Date(googleLastSyncedAt).toLocaleString()}
+                  </div>
+                )}
+              </div>
+              {googleConnected && (
+                <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-semibold">
+                  {t('সংযুক্ত ✓', 'Connected ✓')}
+                </span>
+              )}
+            </div>
+
+            {googleConnected && googleSheetUrl ? (
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={googleSheetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-xl app-btn-primary font-semibold inline-flex items-center gap-1.5"
+                >
+                  <ExternalLink size={14} /> {t('Google Sheet খুলুন', 'Open Google Sheet')}
+                </a>
+                <button
+                  type="button"
+                  disabled={googleSyncing}
+                  onClick={() =>
+                    confirmAction({
+                      title: t('Google Sheet আপডেট করবেন?', 'Update Google Sheet?'),
+                      message: t(
+                        'অ্যাপের বর্তমান সব পণ্য, বিক্রয়, ক্রয়, খরচ, বাকি ও ক্যাশবক্স তথ্য আপনার Google Sheet-এ আপডেট/প্রতিস্থাপন করা হবে।',
+                        'Current shop records (products, sales, purchases, expenses, dues, and cashbox) will update and overwrite the linked Google Sheet.',
+                      ),
+                      confirmLabel: t('হ্যাঁ, সিঙ্ক করুন', 'Sync Now'),
+                      onConfirm: async () => {
+                        await syncToGoogleSheet();
+                      },
+                    })
+                  }
+                  className="px-3.5 py-2 rounded-xl border app-border font-semibold inline-flex items-center gap-1.5"
+                >
+                  <RefreshCw size={14} className={googleSyncing ? 'animate-spin' : ''} />
+                  {t('শিটে সিঙ্ক করুন', 'Push to Sheet')}
+                </button>
+                <button
+                  type="button"
+                  disabled={googleSyncing}
+                  onClick={() =>
+                    confirmAction({
+                      title: t('Google Sheet থেকে ডেটা লোড করবেন?', 'Load data from Google Sheet?'),
+                      message: t(
+                        'Google Sheet-এ থাকা সর্বশেষ ডেটা দিয়ে বর্তমান লোকাল ডেটা প্রতিস্থাপন করা হবে।',
+                        'This will replace your current local view with the latest snapshot stored in your Google Sheet.',
+                      ),
+                      confirmLabel: t('হ্যাঁ, লোড করুন', 'Load from Sheet'),
+                      onConfirm: async () => {
+                        await pullFromGoogleSheet();
+                      },
+                    })
+                  }
+                  className="px-3.5 py-2 rounded-xl border app-border font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Download size={14} /> {t('শিট থেকে লোড করুন', 'Pull from Sheet')}
+                </button>
+                <button
+                  type="button"
+                  onClick={disconnectGoogle}
+                  className="px-3.5 py-2 rounded-xl border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 font-semibold"
+                >
+                  {t('সংযোগ বিচ্ছিন্ন করুন', 'Disconnect')}
+                </button>
+              </div>
+            ) : (
+              <div className="max-w-xs">
+                <GoogleSignInButton
+                  onClick={connectGoogleSheet}
+                  disabled={googleSyncing}
+                  label={
+                    googleSyncing
+                      ? t('সংযুক্ত হচ্ছে...', 'Connecting...')
+                      : t('Sign in with Google', 'Sign in with Google')
+                  }
+                />
+              </div>
+            )}
           </div>
 
           {/* Data Backup & Code.gs download */}

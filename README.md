@@ -37,16 +37,14 @@ https://abdullahprodeveloper.github.io/Last-hihab-khata/
 
 ---
 
-## GitHub Pages-এ পাবলিশ করার নিয়ম (৩টি ধাপ)
-1. কোডগুলো GitHub রিপোজিটরির **`main`** (অথবা `master`) ব্রাঞ্চে পুশ করুন।
-2. GitHub-এ **Settings → Pages** এ যান।
-3. **Build and deployment → Source** থেকে **GitHub Actions** সিলেক্ট করুন।
-   ব্যস! অটোমেটিক বিল্ড হয়ে আপনার লাইভ ওয়েবসাইট ও ইনস্টলযোগ্য অ্যাপ তৈরি হয়ে যাবে।
+## অটোমেটিক Google Sheet সেটআপ (কোনো স্ক্রিপ্ট লাগবে না!)
+- অ্যাপে **Sign in with Google** বাটনে ক্লিক করলেই আপনার Google Drive-এ **`Smart Shop Management Pro — Database`** নামে একটি Google Sheet **অটোমেটিক তৈরি** হয়ে যাবে।
+- `Products`, `Sales`, `Purchases`, `Expenses`, `Customers`, `Suppliers`, `DuePayments`, `SupplierPayments`, `CashTransactions` ও `AppState` ট্যাবে সকল হিসাব স্বয়ংক্রিয়ভাবে সেভ ও আপডেট হবে।
+- ইন্টারনেট না থাকলেও সবকিছু অফলাইনে চলবে; অনলাইনে এলেই সিঙ্ক হয়ে যাবে।
 
-## Google Apps Script ব্যাকএন্ড সেটআপ (GitHub ফাইল থেকে ম্যানুয়াল)
-- `public/Code.gs` ফাইলটি Google Sheets-এর **Extensions → Apps Script**-এ পেস্ট করুন।
-- **Deploy → New deployment → Web app** হিসেবে ডিপ্লয় করুন।
-- ওয়েবসাইটে API URL পরিবর্তনের কোনো অপশন নেই; প্রাপ্ত Web App URL সরাসরি GitHub-এর **`src/constants.ts`** ফাইলের **`DEFAULT_API_URL`**-এ বসিয়ে পুশ করুন।
+## GitHub Pages ডিপ্লয়মেন্ট
+- রিপোজিটরিতে শুধুমাত্র একটিই ওয়ার্কফ্লো ফাইল রাখা হয়েছে: **`.github/workflows/deploy.yml`** (পুরোনো কনফ্লিক্টিং `jekyll-gh-pages.yml` ও `static.yml` বাদ দেওয়া হয়েছে)।
+- GitHub-এ **Settings → Pages → Build and deployment → Source** থেকে **GitHub Actions** নির্বাচন করলেই সাইটটি অটোমেটিক লাইভ হবে।
 
 ## লোকাল রান ও বিল্ড
 ```bash
