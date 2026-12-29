@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import {useApp} from '../context/AppContext';
 import {cleanPhone11} from '../utils/accounting';
-import {GoogleSignInButton} from './GoogleSignInButton';
 import {ShopLogo} from './ShopLogo';
 
 type AuthTab = 'login' | 'register' | 'reset';
@@ -37,8 +36,6 @@ export const AuthView: React.FC = () => {
     appearance,
     updateAppearance,
     setInstallOpen,
-    connectGoogleSheet,
-    googleSyncing,
     toast,
   } = useApp();
 
@@ -148,9 +145,9 @@ export const AuthView: React.FC = () => {
     e.preventDefault();
     setBusy(true);
     try {
-      await callApi('auth.resetPassword', {
+      await callApi('auth.recover', {
         identifier: resetId.trim(),
-        code: resetCode.trim(),
+        recoveryCode: resetCode.trim(),
         newPassword: resetNewPwd,
       });
       toast(
@@ -401,10 +398,10 @@ export const AuthView: React.FC = () => {
                 />
                 <input
                   required
-                  minLength={6}
+                  minLength={8}
                   type="password"
                   className="w-full min-h-[48px] px-4 rounded-2xl app-input text-base"
-                  placeholder={t('পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)', 'Password (min 6 chars)')}
+                  placeholder={t('পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)', 'Password (min 8 chars)')}
                   value={setupForm.password}
                   onChange={(e) => setSetupForm({...setupForm, password: e.target.value})}
                 />
@@ -448,32 +445,6 @@ export const AuthView: React.FC = () => {
 
                 {tab === 'login' && (
                   <form onSubmit={handleLogin} className="p-6 sm:p-8 space-y-5">
-                    {/* ১-ক্লিকে Google Sheet তৈরি ও অটো-সিঙ্ক (কোনো ম্যানুয়াল স্ক্রিপ্ট লাগবে না) */}
-                    <div className="space-y-2.5">
-                      <GoogleSignInButton
-                        onClick={connectGoogleSheet}
-                        disabled={busy || googleSyncing}
-                        label={
-                          googleSyncing
-                            ? t('Google Sheet সংযুক্ত হচ্ছে...', 'Connecting Google Sheet...')
-                            : t('Sign in with Google (অটো শিট সিঙ্ক)', 'Sign in with Google')
-                        }
-                      />
-                      <div className="text-[11px] app-text-muted text-center leading-relaxed">
-                        {t(
-                          'আপনার Google অ্যাকাউন্ট দিয়ে সাইন-ইন করলে অটোমেটিক একটি Google Sheet তৈরি হয়ে সব হিসাব সেখানে সেভ ও আপডেট হবে।',
-                          'Automatically creates and syncs a single Google Sheet for all your shop records — no manual script setup.',
-                        )}
-                      </div>
-                      <div className="flex items-center gap-3 pt-1">
-                        <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-                        <span className="text-[11px] app-text-muted font-medium">
-                          {t('অথবা ইউজারনেম দিয়ে লগইন', 'or sign in with username')}
-                        </span>
-                        <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-                      </div>
-                    </div>
-
                     <div>
                       <label className="block text-sm font-semibold mb-2">
                         {t('ইউজারনেম / ইমেইল / মোবাইল', 'Username / Email / Mobile')}
@@ -547,10 +518,10 @@ export const AuthView: React.FC = () => {
                     />
                     <input
                       required
-                      minLength={6}
+                      minLength={8}
                       type="password"
                       className="w-full min-h-[48px] px-4 rounded-2xl app-input text-base"
-                      placeholder={t('পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)', 'Password (min 6 chars)')}
+                      placeholder={t('পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)', 'Password (min 8 chars)')}
                       value={regForm.password}
                       onChange={(e) => setRegForm({...regForm, password: e.target.value})}
                     />
@@ -599,10 +570,10 @@ export const AuthView: React.FC = () => {
                     />
                     <input
                       required
-                      minLength={6}
+                      minLength={8}
                       type="password"
                       className="w-full min-h-[48px] px-4 rounded-2xl app-input text-base"
-                      placeholder={t('নতুন পাসওয়ার্ড', 'New Password')}
+                      placeholder={t('নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)', 'New Password (min 8 chars)')}
                       value={resetNewPwd}
                       onChange={(e) => setResetNewPwd(e.target.value)}
                     />

@@ -37,13 +37,14 @@ https://abdullahprodeveloper.github.io/Last-hihab-khata/
 
 ---
 
-## অটোমেটিক Google Sheet সেটআপ (কোনো স্ক্রিপ্ট লাগবে না!)
-- অ্যাপে **Sign in with Google** বাটনে ক্লিক করলেই আপনার Google Drive-এ **`Smart Shop Management Pro — Database`** নামে একটি Google Sheet **অটোমেটিক তৈরি** হয়ে যাবে।
-- `Products`, `Sales`, `Purchases`, `Expenses`, `Customers`, `Suppliers`, `DuePayments`, `SupplierPayments`, `CashTransactions` ও `AppState` ট্যাবে সকল হিসাব স্বয়ংক্রিয়ভাবে সেভ ও আপডেট হবে।
-- ইন্টারনেট না থাকলেও সবকিছু অফলাইনে চলবে; অনলাইনে এলেই সিঙ্ক হয়ে যাবে।
+## একক কেন্দ্রীয় Google Sheet ডাটাবেজ (সকল ইউজার আলাদা আলাদা)
+- সকল ইউজারের হিসাব মালিকের **একটি মাত্র কেন্দ্রীয় Google Sheet**-এ সংরক্ষিত হয় (API লিংক `src/constants.ts`-এ নির্দিষ্ট; ওয়েবসাইটে পরিবর্তনের অপশন নেই)।
+- প্রতিটি পণ্য, বিক্রয়, ক্রয়, খরচ, বাকি, ক্যাশবক্স, ইনভয়েস ও সেটিংস `ownerUserId` অনুযায়ী **প্রতিটি ইউজারের জন্য আলাদা আলাদাভাবে** সংরক্ষিত থাকে।
+- ইন্টারনেট না থাকলেও সবকিছু অফলাইনে চলবে; অনলাইনে এলেই স্বয়ংক্রিয়ভাবে কেন্দ্রীয় শিটে সিঙ্ক হবে।
 
 ## GitHub Pages ডিপ্লয়মেন্ট
 - রিপোজিটরিতে শুধুমাত্র একটিই ওয়ার্কফ্লো ফাইল রাখা হয়েছে: **`.github/workflows/deploy.yml`** (পুরোনো কনফ্লিক্টিং `jekyll-gh-pages.yml` ও `static.yml` বাদ দেওয়া হয়েছে)।
+- `esbuild` ডিপেন্ডেন্সি কনফ্লিক্ট ফিক্স করা হয়েছে যাতে GitHub Actions কোনো ত্রুটি ছাড়াই বিল্ড ও ডিপ্লয় করতে পারে।
 - GitHub-এ **Settings → Pages → Build and deployment → Source** থেকে **GitHub Actions** নির্বাচন করলেই সাইটটি অটোমেটিক লাইভ হবে।
 
 ## লোকাল রান ও বিল্ড
