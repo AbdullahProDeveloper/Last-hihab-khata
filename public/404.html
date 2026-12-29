@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Shop Management Pro</title>
+    <script>
+      // Loop-safe SPA redirect to app root on GitHub Pages (supports project subpaths & custom domains)
+      (function () {
+        var l = window.location;
+        var key = 'smartshop_404_redirected';
+        try {
+          if (sessionStorage.getItem(key) === l.pathname) {
+            sessionStorage.removeItem(key);
+            return;
+          }
+          sessionStorage.setItem(key, l.pathname);
+        } catch (e) {}
+
+        var isGithubIo = /\.github\.io$/i.test(l.hostname);
+        var segments = l.pathname.split('/').filter(Boolean);
+        var rootPath = isGithubIo && segments.length > 0 ? '/' + segments[0] + '/' : '/';
+        if (l.pathname !== rootPath) {
+          l.replace(l.origin + rootPath + l.search + l.hash);
+        }
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "Smart Shop Management Pro",
+  "description": "স্মার্ট শপ ম্যানেজমেন্ট প্রো — পূর্ণাঙ্গ POS, মজুদ, দৈনিক ক্যাশবক্স, বাকি হিসাব, ক্রয়-বিক্রয়, খরচ, রিপোর্ট, অফলাইন সাপোর্ট এবং PWA অ্যাপ।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
