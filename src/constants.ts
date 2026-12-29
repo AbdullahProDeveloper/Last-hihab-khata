@@ -3,12 +3,12 @@
 // =====================================================================
 import {AppearancePrefs} from './types';
 
-// Google Apps Script Web App API লিংক (প্রয়োজনে Settings থেকে পরিবর্তনযোগ্য)
+// Google Apps Script Web App API লিংক — শুধুমাত্র এই ফাইল (GitHub) থেকেই পরিবর্তনযোগ্য
+// (ওয়েবসাইটের ভেতরে URL পরিবর্তনের কোনো অপশন রাখা হয়নি)
 export const DEFAULT_API_URL =
   'https://script.google.com/macros/s/AKfycbyz2cC9Uoq5iR7L8oTn10De9tn2UqG6xsjyG6SFpAatGWdJNKeyzWfPxE4nQJyXZG2G/exec';
 
 // লোকাল স্টোরেজে ব্যবহৃত কী-সমূহ (প্রতিটি ইউজারের সেটিংস আলাদাভাবে সংরক্ষিত থাকে)
-export const STORE_API_KEY = 'smartshop_gas_api_url';
 export const STORE_TOKEN_KEY = 'smartshop_gas_session_token';
 export const STORE_LANG_KEY = 'smartshop_lang';
 export const STORE_SOUND_KEY = 'smartshop_sound';

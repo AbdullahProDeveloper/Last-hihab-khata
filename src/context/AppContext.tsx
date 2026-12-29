@@ -2,7 +2,6 @@ import React, {createContext, useCallback, useContext, useEffect, useRef, useSta
 import {
   DEFAULT_API_URL,
   DEFAULT_APPEARANCE,
-  STORE_API_KEY,
   STORE_LANG_KEY,
   STORE_SOUND_KEY,
   STORE_TOKEN_KEY,
@@ -69,7 +68,6 @@ export interface InvoicePreviewData {
 
 interface AppContextValue {
   apiUrl: string;
-  setApiUrl: (url: string) => void;
   token: string;
   user: User | null;
   workspaceUserId: string;
@@ -179,9 +177,8 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
   const cachedBrand = readSharedBranding();
-  const [apiUrl, setApiUrlState] = useState<string>(
-    () => localStorage.getItem(STORE_API_KEY) || DEFAULT_API_URL,
-  );
+  // API URL শুধুমাত্র src/constants.ts ফাইল (GitHub) থেকে নিয়ন্ত্রিত
+  const apiUrl = DEFAULT_API_URL;
   const [token, setTokenState] = useState<string>(() => localStorage.getItem(STORE_TOKEN_KEY) || '');
   const [user, setUser] = useState<User | null>(null);
   const [workspaceUserId, setWorkspaceUserId] = useState<string>('');
@@ -280,9 +277,6 @@ export const AppProvider: React.FC<{children: React.ReactNode}> = ({children}) =
   useEffect(() => {
     wsRef.current = workspaceUserId;
   }, [workspaceUserId]);
-  useEffect(() => {
-    apiUrlRef.current = apiUrl;
-  }, [apiUrl]);
 
   const t = useCallback((bn: string, en: string) => (lang === 'bn' ? bn : en), [lang]);
 
@@ -422,13 +416,6 @@ export const AppProvider: React.FC<{children: React.ReactNode}> = ({children}) =
     } catch {
       // ignore
     }
-  };
-
-  const setApiUrl = (url: string) => {
-    const clean = url.trim();
-    setApiUrlState(clean);
-    apiUrlRef.current = clean;
-    localStorage.setItem(STORE_API_KEY, clean);
   };
 
   const callApi = useCallback(
@@ -1396,7 +1383,6 @@ export const AppProvider: React.FC<{children: React.ReactNode}> = ({children}) =
     <AppContext.Provider
       value={{
         apiUrl,
-        setApiUrl,
         token,
         user,
         workspaceUserId,

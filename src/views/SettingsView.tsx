@@ -27,8 +27,6 @@ export const SettingsView: React.FC = () => {
   const {
     user,
     data,
-    apiUrl,
-    setApiUrl,
     t,
     lang,
     soundOn,
@@ -60,7 +58,6 @@ export const SettingsView: React.FC = () => {
   const [invImgShow, setInvImgShow] = useState<boolean>(invoiceImage.show);
   const [invImgDraft, setInvImgDraft] = useState<string>(invoiceImage.dataUrl);
 
-  const [apiDraft, setApiDraft] = useState(apiUrl);
   const [curPwd, setCurPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
 
@@ -897,51 +894,30 @@ export const SettingsView: React.FC = () => {
             </div>
           </div>
 
-          {/* Password Change & API URL */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <form onSubmit={handleChangePwd} className="app-surface border rounded-2xl p-5 space-y-2.5 text-xs">
-              <div className="font-semibold text-sm">{t('পাসওয়ার্ড পরিবর্তন', 'Change Password')}</div>
-              <input
-                required
-                type="password"
-                className="w-full px-3 py-2 rounded-xl app-input"
-                placeholder={t('বর্তমান পাসওয়ার্ড', 'Current Password')}
-                value={curPwd}
-                onChange={(e) => setCurPwd(e.target.value)}
-              />
-              <input
-                required
-                minLength={6}
-                type="password"
-                className="w-full px-3 py-2 rounded-xl app-input"
-                placeholder={t('নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)', 'New Password (min 6 chars)')}
-                value={newPwd}
-                onChange={(e) => setNewPwd(e.target.value)}
-              />
-              <button type="submit" disabled={busy} className="px-4 py-2 rounded-xl app-btn-primary font-semibold">
-                {t('পরিবর্তন করুন', 'Update Password')}
-              </button>
-            </form>
-
-            <div className="app-surface border rounded-2xl p-5 space-y-2.5 text-xs">
-              <div className="font-semibold text-sm">{t('Google Apps Script API URL', 'Backend API URL')}</div>
-              <input
-                className="w-full px-3 py-2 rounded-xl app-input font-mono-num"
-                value={apiDraft}
-                onChange={(e) => setApiDraft(e.target.value)}
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setApiUrl(apiDraft);
-                  toast(t('API URL আপডেট হয়েছে।', 'API URL saved.'), 'success');
-                }}
-                className="px-4 py-2 rounded-xl border app-border font-semibold"
-              >
-                {t('URL সংরক্ষণ করুন', 'Save URL')} ({lang === 'bn' ? 'সার্ভার' : 'Server'})
-              </button>
-            </div>
-          </div>
+          {/* Password Change */}
+          <form onSubmit={handleChangePwd} className="app-surface border rounded-2xl p-5 space-y-2.5 text-xs max-w-md">
+            <div className="font-semibold text-sm">{t('পাসওয়ার্ড পরিবর্তন', 'Change Password')}</div>
+            <input
+              required
+              type="password"
+              className="w-full px-3 py-2 rounded-xl app-input"
+              placeholder={t('বর্তমান পাসওয়ার্ড', 'Current Password')}
+              value={curPwd}
+              onChange={(e) => setCurPwd(e.target.value)}
+            />
+            <input
+              required
+              minLength={6}
+              type="password"
+              className="w-full px-3 py-2 rounded-xl app-input"
+              placeholder={t('নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)', 'New Password (min 6 chars)')}
+              value={newPwd}
+              onChange={(e) => setNewPwd(e.target.value)}
+            />
+            <button type="submit" disabled={busy} className="px-4 py-2 rounded-xl app-btn-primary font-semibold">
+              {t('পরিবর্তন করুন', 'Update Password')}
+            </button>
+          </form>
         </div>
       )}
     </div>

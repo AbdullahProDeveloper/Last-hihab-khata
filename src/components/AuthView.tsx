@@ -7,7 +7,6 @@ import {
   LogIn,
   Moon,
   Palette,
-  Settings2,
   ShieldCheck,
   Sun,
   UserPlus,
@@ -22,8 +21,6 @@ type AuthTab = 'login' | 'register' | 'reset';
 
 export const AuthView: React.FC = () => {
   const {
-    apiUrl,
-    setApiUrl,
     lang,
     toggleLang,
     t,
@@ -44,8 +41,6 @@ export const AuthView: React.FC = () => {
 
   const [tab, setTab] = useState<AuthTab>('login');
   const [busy, setBusy] = useState(false);
-  const [showApiBox, setShowApiBox] = useState(false);
-  const [apiDraft, setApiDraft] = useState(apiUrl);
 
   // Login
   const [identifier, setIdentifier] = useState('');
@@ -608,38 +603,6 @@ export const AuthView: React.FC = () => {
                 </div>
               );
             })}
-          </div>
-
-          {/* Subtle server endpoint toggle */}
-          <div className="mt-5 text-center">
-            <button
-              type="button"
-              onClick={() => setShowApiBox((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs app-text-muted hover:underline py-2 px-3"
-            >
-              <Settings2 size={14} />
-              {t('সার্ভার API সেটিংস', 'Server API Settings')}
-            </button>
-            {showApiBox && (
-              <div className="mt-2 p-4 app-card rounded-2xl text-left space-y-2.5">
-                <input
-                  className="w-full min-h-[44px] px-3 rounded-xl app-input text-sm font-mono-num"
-                  value={apiDraft}
-                  onChange={(e) => setApiDraft(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setApiUrl(apiDraft);
-                    toast(t('API লিংক সংরক্ষিত হয়েছে।', 'API URL saved.'), 'success');
-                    setShowApiBox(false);
-                  }}
-                  className="min-h-[42px] px-4 rounded-xl app-btn-primary text-sm font-semibold"
-                >
-                  {t('সংরক্ষণ', 'Save URL')}
-                </button>
-              </div>
-            )}
           </div>
         </div>
       </div>

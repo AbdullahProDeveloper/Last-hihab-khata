@@ -43,9 +43,10 @@ https://abdullahprodeveloper.github.io/Last-hihab-khata/
 3. **Build and deployment → Source** থেকে **GitHub Actions** সিলেক্ট করুন।
    ব্যস! অটোমেটিক বিল্ড হয়ে আপনার লাইভ ওয়েবসাইট ও ইনস্টলযোগ্য অ্যাপ তৈরি হয়ে যাবে।
 
-## Google Apps Script ব্যাকএন্ড সেটআপ (ঐচ্ছিক)
+## Google Apps Script ব্যাকএন্ড সেটআপ (GitHub ফাইল থেকে ম্যানুয়াল)
 - `public/Code.gs` ফাইলটি Google Sheets-এর **Extensions → Apps Script**-এ পেস্ট করুন।
-- **Deploy → New deployment → Web app** হিসেবে ডিপ্লয় করে প্রাপ্ত URL অ্যাপের **Settings**-এ বসান।
+- **Deploy → New deployment → Web app** হিসেবে ডিপ্লয় করুন।
+- ওয়েবসাইটে API URL পরিবর্তনের কোনো অপশন নেই; প্রাপ্ত Web App URL সরাসরি GitHub-এর **`src/constants.ts`** ফাইলের **`DEFAULT_API_URL`**-এ বসিয়ে পুশ করুন।
 
 ## লোকাল রান ও বিল্ড
 ```bash
