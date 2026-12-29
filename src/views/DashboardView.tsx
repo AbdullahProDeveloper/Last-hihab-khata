@@ -289,8 +289,18 @@ export const DashboardView: React.FC = () => {
             <div className="text-xl sm:text-2xl font-bold font-mono-num text-red-600 dark:text-red-400 mt-1">
               -{bdt(stats.cashOut)}
             </div>
-            <div className="text-xs app-text-muted mt-1">
-              {t('ক্রয় + খরচ + সাপ্লায়ার পরিশোধ', 'Purchase + expense + supplier pay')}
+            <div className="text-xs app-text-muted mt-1 font-mono-num">
+              {t('নিট নগদ:', 'Net cash:')}{' '}
+              <strong
+                className={
+                  stats.cashIn - stats.cashOut >= 0
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-red-600 dark:text-red-400'
+                }
+              >
+                {stats.cashIn - stats.cashOut >= 0 ? '+' : ''}
+                {bdt(round2(stats.cashIn - stats.cashOut))}
+              </strong>
             </div>
           </div>
           <ArrowUpRight size={24} className="text-red-600 dark:text-red-400 shrink-0" />
@@ -384,6 +394,7 @@ export const DashboardView: React.FC = () => {
                   <g
                     key={d.date}
                     onMouseEnter={() => setHoveredIdx(i)}
+                    onClick={() => setHoveredIdx((prev) => (prev === i ? null : i))}
                     className="cursor-pointer"
                   >
                     <rect
